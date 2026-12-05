@@ -12,6 +12,7 @@ Players use the **CurseForge app** with the official **All the Mods 10** pack. O
 | `updater/atm10-updater.sh` | Players' Macs | Same behaviour, run once with `bash <(curl -fsSL .../atm10-updater.sh)` in Terminal |
 | `publisher/publish.py` | The game server | Builds `manifest.json` from server jars and creates a GitHub release |
 | `publisher/client-mods.json` | The game server | Which server jars players need, and where each is downloaded from |
+| `mods/` | Source | Our own mods: `atm10-ae2-tweaks` (client + server, shipped to players) and `atm10-perf` (server only). Jars are built outside git and installed in the server's `mods/` by hand |
 
 Players fetch `https://github.com/petterblaasmo/atm10-client-mods/releases/latest/download/manifest.json`. The release marked **Latest** is what every player gets, so a release is a production deploy: players with automatic updates install it within 30 minutes, without any action.
 
@@ -89,6 +90,10 @@ HOME="$T/home" ATM10_INSTANCE="$T/inst" bash updater/atm10-updater.sh --backgrou
 Also test auto-discovery without `ATM10_INSTANCE`: point `$env:USERPROFILE` and `$env:APPDATA` at a temp folder containing `curseforge\minecraft\Instances\All the Mods 10\` with exactly one instance, then with two. PowerShell unrolls one-element arrays returned from functions; wrap such calls in `@(...)`.
 
 Cover at least: fresh install, a second run that changes nothing, an old version replaced, a stale managed file removed, an unrelated jar kept, a checksum mismatch (exit 1, no file left), an unsafe path refused (exit 1).
+
+## Building our own mods
+
+`mods/atm10-ae2-tweaks/build.ps1` compiles on a Windows PC against the CurseForge install. Server-side changes can also be compiled on the server with its JDK: classpath `/opt/minecraft/atm10/libraries` (NeoForge server + universal, `server-1.21.1-*-srg.jar`, sponge-mixin) plus the AE2 jar from `mods/`. Bump `version` in `neoforge.mods.toml`, keep the previous jar in `/opt/minecraft/mod-backups/`, restart the server and check the log for mixin errors before publishing.
 
 ## Conventions
 

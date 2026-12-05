@@ -1,0 +1,21 @@
+modLoader="lowcodefml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="atm10_ae2tweaks"
+version="1.2.0"
+displayName="ATM10 AE2 Tweaks"
+authors="ATM10-serveren"
+description='''Quality-of-life tweaks for AE2. Max button on the craft amount screen: the server finds the largest amount the network can craft. Pattern access terminals shift-click crafting patterns into Assembler Matrix and Extended Molecular Assembler providers too. When Start fails because automation used a planned ingredient, the craft is planned again from current stock and started.'''
+displayTest="IGNORE_ALL_VERSION"
+
+[[mixins]]
+config="atm10_ae2tweaks.mixins.json"
+
+[[dependencies.atm10_ae2tweaks]]
+modId="ae2"
+type="required"
+versionRange="[19.0.0,)"
+ordering="AFTER"
+side="BOTH"
