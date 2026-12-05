@@ -43,18 +43,23 @@ def hash_file(path):
     return sha1.hexdigest(), sha256.hexdigest()
 
 
-def select_jars(mods_dir, includes):
-    """Resolve include entries ("pattern" or {"pattern", "curseforge"}) to (jar, pattern, curseforge_slug)."""
-    jars = sorted(p for p in Path(mods_dir).glob("*.jar") if p.is_file())
+def select_jars(config):
+    """Resolve include entries ("pattern" or {"pattern", "curseforge", "clientOnly"}) to (jar, pattern, curseforge_slug).
+
+    clientOnly jars come from clientDir, which the server does not load: mods that would crash a dedicated server.
+    """
     selected = []
-    for include in includes:
-        pattern, slug = (include, None) if isinstance(include, str) else (include["pattern"], include.get("curseforge"))
-        matches = [jar for jar in jars if fnmatch.fnmatch(jar.name, pattern)]
+    for include in config["include"]:
+        entry = {"pattern": include} if isinstance(include, str) else include
+        if entry.get("clientOnly") and "clientDir" not in config:
+            sys.exit(f"'{entry['pattern']}' is client-only but the config has no 'clientDir'")
+        folder = Path(config["clientDir"]) if entry.get("clientOnly") else Path(config["serverDir"]) / "mods"
+        matches = sorted(p for p in folder.glob("*.jar") if p.is_file() and fnmatch.fnmatch(p.name, entry["pattern"]))
         if not matches:
-            sys.exit(f"pattern '{pattern}' matches no jar in {mods_dir}")
+            sys.exit(f"pattern '{entry['pattern']}' matches no jar in {folder}")
         if len(matches) > 1:
-            sys.exit(f"pattern '{pattern}' is ambiguous: {[m.name for m in matches]}")
-        selected.append((matches[0], pattern, slug))
+            sys.exit(f"pattern '{entry['pattern']}' is ambiguous: {[m.name for m in matches]}")
+        selected.append((matches[0], entry["pattern"], entry.get("curseforge")))
     return selected
 
 
@@ -96,7 +101,7 @@ def updater_entry(config, tag, updater_path):
 
 def build_manifest(config, tag, updater_path=None, mac_updater_path=None):
     entries, uploads = [], []
-    for jar, pattern, curseforge_slug in select_jars(Path(config["serverDir"]) / "mods", config["include"]):
+    for jar, pattern, curseforge_slug in select_jars(config):
         sha1, sha256 = hash_file(jar)
         url = curseforge_url(curseforge_slug, jar.name) if curseforge_slug else modrinth_url(sha1, jar.name)
         if url is None:
