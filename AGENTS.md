@@ -46,6 +46,7 @@ python3 publish.py --updater ../updater/ATM10-Updater.cmd --mac-updater ../updat
    - On Modrinth: nothing to do, matched automatically by SHA-1.
    - Third-party on CurseForge: `{ "pattern": "x-*.jar", "curseforge": "<slug>" }`.
    - Our own mods, or licenses that allow redistribution (MIT, Apache, LGPL...): uploaded to the release automatically.
+   - Client-only mods (they would crash a dedicated server, e.g. `side="CLIENT"` on every dependency): put the jar in `clientDir` (`/opt/minecraft/atm10/client-only-mods`, not loaded by the server) and add `"clientOnly": true`. Rename jars whose names the updater would refuse; Modrinth still matches them by SHA-1.
 4. **Licensing rule:** never re-host a third-party jar marked "All Rights Reserved" or without a license. Check `license` in its `META-INF/neoforge.mods.toml`. If it is not on Modrinth or CurseForge, stop and ask the owner.
 5. Commit, push, `git pull` on the server, dry-run, publish.
 
