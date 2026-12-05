@@ -274,9 +274,9 @@ auto_update_installed() {
 
 install_script() {
     mkdir -p "$SUPPORT_DIR"
-    # Run from a file: copy it. Run through bash <(curl ...): fetch the verified release copy.
+    # Run from a file: copy it, unless it is the installed copy. Run through bash <(curl ...): fetch the verified release copy.
     if [ -f "$SOURCE" ]; then
-        cp -f "$SOURCE" "$INSTALLED_SCRIPT"
+        [ "$SOURCE" -ef "$INSTALLED_SCRIPT" ] || cp -f "$SOURCE" "$INSTALLED_SCRIPT"
     elif [ -n "$M_UPDATER_URL" ]; then
         save_verified_download "$M_UPDATER_URL" "$M_UPDATER_SHA256" "$INSTALLED_SCRIPT"
     else
