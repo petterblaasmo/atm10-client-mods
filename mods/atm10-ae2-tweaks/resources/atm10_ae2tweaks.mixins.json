@@ -1,0 +1,9 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "no.atm10.ae2tweaks.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["AEBaseMenuInvoker", "CraftAmountMenuMixin", "CraftConfirmMenuMixin", "PatternAccessTermMenuMixin"],
+  "client": ["CraftAmountScreenMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

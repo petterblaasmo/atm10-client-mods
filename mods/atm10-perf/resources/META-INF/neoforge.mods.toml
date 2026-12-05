@@ -1,0 +1,27 @@
+modLoader="lowcodefml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="atm10_perf"
+version="1.1.0"
+displayName="ATM10 Performance Fixes"
+authors="ATM10-serveren"
+description='''Server performance fixes for mod hot paths found with spark. Functional Storage: O(1) drawer-controller handler validation. AE2: per-tick item index for simulated extracts on large external inventories.'''
+
+[[mixins]]
+config="atm10_perf.mixins.json"
+
+[[dependencies.atm10_perf]]
+modId="functionalstorage"
+type="optional"
+versionRange="[1.5.0,)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.atm10_perf]]
+modId="ae2"
+type="optional"
+versionRange="[19.0.0,)"
+ordering="AFTER"
+side="BOTH"
