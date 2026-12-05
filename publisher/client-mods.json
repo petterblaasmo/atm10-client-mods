@@ -8,6 +8,25 @@
     "terranium-*.jar",
     { "pattern": "swem-*.jar", "curseforge": "swem" },
     "ae2tooltipfix-*.jar",
-    "atm10-ae2-tweaks-*.jar"
+    "atm10-ae2-tweaks-*.jar",
+    "bookofdragons-*.jar",
+    "faunaengine-*.jar",
+    "unusual_furniture-*.jar",
+    "naturalist-*.jar",
+    "promenade-*.jar",
+    "biolith-*.jar",
+    "antarchy-*.jar",
+    "anthology-*.jar",
+    "antos-*.jar",
+    "integrated_api-*.jar",
+    "sizeable_foliage-*.jar",
+    "letsdo-farm_and_charm-*.jar",
+    "letsdo-foundation-*.jar",
+    "spawn-*.jar",
+    "teallib-*.jar",
+    "fdm-*.jar",
+    { "pattern": "unicornacademy-*.jar", "curseforge": "unicorn-academy-bonded-magic-unofficial" },
+    { "pattern": "livestock-*.jar", "curseforge": "vanilla-livestock" },
+    { "pattern": "PlayfulCats-*.jar", "curseforge": "playfulcats-mod" }
   ]
 }
