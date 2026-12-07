@@ -1,0 +1,18 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="atm10_updatecheck"
+version="1.0.0"
+displayName="ATM10 Update Check"
+authors="ATM10-serveren"
+description='''Checks on the title screen whether the server's extra mods are up to date, and offers to quit and let the ATM10 updater install them right away.'''
+displayTest="IGNORE_ALL_VERSION"
+
+[[dependencies.atm10_updatecheck]]
+modId="neoforge"
+type="required"
+versionRange="[21.1,)"
+ordering="NONE"
+side="CLIENT"
