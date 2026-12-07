@@ -34,7 +34,7 @@ final class UpdateScreen extends Screen {
         message = MultiLineLabel.create(font, body(), width - 2 * TEXT_MARGIN);
         int buttonsY = textTop() + (message.getLineCount() + 2) * LINE_HEIGHT;
         int left = width / 2 - BUTTON_WIDTH - BUTTON_GAP / 2;
-        addRenderableWidget(update.backgroundUpdaterInstalled()
+        addRenderableWidget(update.canUpdateInBackground()
                 ? Button.builder(Component.literal("Quit & update"), button -> quitAndUpdate())
                         .bounds(left, buttonsY, BUTTON_WIDTH, BUTTON_HEIGHT).build()
                 : Button.builder(Component.literal("Open download page"), button -> Util.getPlatform().openUri(ManifestCheck.RELEASE_PAGE))
@@ -46,7 +46,7 @@ final class UpdateScreen extends Screen {
     private Component body() {
         String changes = "The server has updated mods: %d to install, %d to remove. You need them to play on the server."
                 .formatted(update.installs(), update.removals());
-        String howTo = update.backgroundUpdaterInstalled()
+        String howTo = update.canUpdateInBackground()
                 ? "Click Quit & update: the game closes, the ATM10 updater installs the mods within a minute and shows a notification. Then start the game again."
                 : "Close the game and run the ATM10 updater (download it from the page below if you don't have it).";
         return Component.literal(changes + "\n\n" + howTo);

@@ -30,7 +30,7 @@ public final class UpdateCheck {
             Optional<PendingUpdate> pending = ManifestCheck.findPendingUpdate(FMLPaths.GAMEDIR.get());
             LOGGER.info("ATM10 server mods: {}", pending.map(PendingUpdate::describe).orElse("up to date"));
             return pending;
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             LOGGER.warn("ATM10 update check failed", e);
             return Optional.empty();
         }

@@ -22,6 +22,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /** Mirrors Get-PendingChanges in ATM10-Updater.cmd: what the updater would install or remove. Read-only. */
@@ -46,7 +47,7 @@ final class ManifestCheck {
         }
         Path modsDir = gameDir.resolve("mods");
         List<JsonObject> files = manifest.getAsJsonArray("files").asList().stream().map(JsonElement::getAsJsonObject).toList();
-        Set<String> wanted = new LinkedHashSet<>();
+        Set<String> wanted = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         int installs = 0;
         Set<Path> removals = new LinkedHashSet<>();
         for (JsonObject file : files) {
@@ -70,7 +71,7 @@ final class ManifestCheck {
             return Optional.empty();
         }
         String version = manifest.get("version").getAsString();
-        return Optional.of(new PendingUpdate(version, installs, removals.size(), BackgroundUpdater.isInstalled()));
+        return Optional.of(new PendingUpdate(version, installs, removals.size(), BackgroundUpdater.managesInstance(gameDir)));
     }
 
     private static String download() throws IOException, InterruptedException {
@@ -101,7 +102,7 @@ final class ManifestCheck {
         Set<Path> matches = new LinkedHashSet<>();
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(modsDir, pattern)) {
             for (Path candidate : stream) {
-                if (Files.isRegularFile(candidate) && !candidate.getFileName().equals(keep)) {
+                if (Files.isRegularFile(candidate) && !Files.isHidden(candidate) && !candidate.getFileName().equals(keep)) {
                     matches.add(candidate);
                 }
             }
