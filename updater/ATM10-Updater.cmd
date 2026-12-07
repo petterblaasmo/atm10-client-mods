@@ -8,7 +8,7 @@ echo.
 pause
 exit /b %updater_exit%
 #>
-param([switch]$Background)
+param([switch]$Background, [switch]$Tray)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -21,6 +21,12 @@ $SettingsFile = Join-Path $env:APPDATA 'ATM10-Updater\settings.json'
 $InstallDir = Join-Path $env:LOCALAPPDATA 'ATM10-Updater'
 $InstalledScript = Join-Path $InstallDir 'ATM10-Updater.ps1'
 $LogFile = Join-Path $InstallDir 'updater.log'
+$StatusFile = Join-Path $InstallDir 'status.json'
+$TrayRunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$TrayRunValue = 'ATM10 Updater'
+$TrayMutexName = 'Local\ATM10-Updater-Tray'
+$TrayRefreshMilliseconds = 5000
+$TrayTooltipMaxLength = 63
 $UpdateRequestFile = Join-Path $InstallDir 'update-requested'
 $UpdateRequestMaxAgeMinutes = 10
 $GameExitTimeoutSeconds = 300
@@ -272,6 +278,128 @@ function Initialize-AutoUpdate([hashtable]$Settings) {
     Write-Done "Automatic updates are on: checks at sign-in and every $CheckIntervalMinutes minutes, with a notification when mods change."
 }
 
+# ---------------------------------------------------------------- status and taskbar icon
+
+# The taskbar icon shows the outcome of the latest run: up-to-date, updated, waiting or failed.
+function Save-Status([string]$Result, [string]$Detail) {
+    New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+    @{ time = (Get-Date -Format s); result = $Result; detail = $Detail } | ConvertTo-Json |
+        Set-Content -LiteralPath $StatusFile -Encoding UTF8
+}
+
+function Get-TrayCommand {
+    "conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File `"$InstalledScript`" -Tray"
+}
+
+# Added once: a player who removes the Run entry or turns it off in Task Manager keeps it off.
+function Initialize-Tray([hashtable]$Settings) {
+    if (-not (Test-AutoUpdateInstalled)) { return }
+    if (-not $Settings.trayInstalled) {
+        Set-ItemProperty -LiteralPath $TrayRunKey -Name $TrayRunValue -Value (Get-TrayCommand)
+        $Settings.trayInstalled = $true
+        Save-Settings $Settings
+        Write-Done 'added the ATM10 icon to the taskbar'
+    }
+    elseif ($Background) { return }
+    # Win32_Process.Create starts it outside this run's job object, so it outlives the scheduled task.
+    $started = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = (Get-TrayCommand) }
+    if ($started.ReturnValue -ne 0) { throw "Win32_Process.Create returned $($started.ReturnValue)" }
+}
+
+function Get-TrayStatus {
+    $status = $null
+    if (Test-Path -LiteralPath $StatusFile) {
+        try { $status = Get-Content -LiteralPath $StatusFile -Raw | ConvertFrom-Json } catch { Write-Log "unreadable status file: $($_.Exception.Message)" }
+    }
+    if (-not $status) { return @{ text = 'Not checked yet'; color = [Drawing.Color]::Gray } }
+    $time = ([datetime]$status.time).ToString('HH:mm')
+    switch ($status.result) {
+        'up-to-date' { @{ text = "Up to date (checked $time)"; color = [Drawing.Color]::FromArgb(46, 125, 50) } }
+        'updated' { @{ text = "Mods updated at $time"; color = [Drawing.Color]::FromArgb(46, 125, 50) } }
+        'waiting' { @{ text = 'Update ready: close Minecraft'; color = [Drawing.Color]::FromArgb(230, 126, 34) } }
+        default { @{ text = "Last check failed at $time"; color = [Drawing.Color]::FromArgb(192, 57, 43) } }
+    }
+}
+
+function New-TrayIcon([Drawing.Color]$Color) {
+    $bitmap = New-Object Drawing.Bitmap 32, 32
+    $graphics = [Drawing.Graphics]::FromImage($bitmap)
+    $graphics.SmoothingMode = 'AntiAlias'
+    $graphics.TextRenderingHint = 'AntiAliasGridFit'
+    $brush = New-Object Drawing.SolidBrush $Color
+    $graphics.FillEllipse($brush, 0, 0, 31, 31)
+    $font = New-Object Drawing.Font 'Segoe UI', 15, ([Drawing.FontStyle]::Bold), ([Drawing.GraphicsUnit]::Pixel)
+    $format = New-Object Drawing.StringFormat
+    $format.Alignment = 'Center'
+    $format.LineAlignment = 'Center'
+    $graphics.DrawString('10', $font, [Drawing.Brushes]::White, (New-Object Drawing.RectangleF 0, 1, 32, 32), $format)
+    $brush.Dispose(); $font.Dispose(); $format.Dispose(); $graphics.Dispose()
+    $icon = [Drawing.Icon]::FromHandle($bitmap.GetHicon())
+    $bitmap.Dispose()
+    $icon
+}
+
+function Open-ModsFolder {
+    $instance = (Get-Settings).instance
+    if (Test-Instance $instance) { Start-Process explorer.exe -ArgumentList "`"$(Join-Path $instance 'mods')`"" }
+}
+
+function Start-Tray {
+    $mutex = New-Object Threading.Mutex($false, $TrayMutexName)
+    try { if (-not $mutex.WaitOne(0)) { return } }
+    catch [Threading.AbandonedMutexException] { Write-Log 'the previous taskbar icon was not closed cleanly' }
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    [Windows.Forms.Application]::EnableVisualStyles()
+
+    $script:trayIcon = New-Object Windows.Forms.NotifyIcon
+    $script:statusItem = New-Object Windows.Forms.ToolStripMenuItem
+    $script:statusItem.Enabled = $false
+    $script:lastStatusWrite = [datetime]::MinValue
+    $checkNow = {
+        try {
+            Start-ScheduledTask -TaskName $TaskName
+            $script:statusItem.Text = 'Checking for updates...'
+        }
+        catch { Write-Log "tray could not start a check: $($_.Exception.Message)" }
+    }
+    $refresh = {
+        $written = if (Test-Path -LiteralPath $StatusFile) { (Get-Item -LiteralPath $StatusFile).LastWriteTime } else { [datetime]::MinValue }
+        if ($written -eq $script:lastStatusWrite -and $script:trayIcon.Icon) { return }
+        $script:lastStatusWrite = $written
+        $status = Get-TrayStatus
+        $script:statusItem.Text = $status.text
+        $tooltip = "ATM10 Updater: $($status.text)"
+        $script:trayIcon.Text = $tooltip.Substring(0, [math]::Min($tooltip.Length, $TrayTooltipMaxLength))
+        $previous = $script:trayIcon.Icon
+        $script:trayIcon.Icon = New-TrayIcon $status.color
+        if ($previous) { $previous.Dispose() }
+    }
+
+    $menu = New-Object Windows.Forms.ContextMenuStrip
+    [void]$menu.Items.Add($script:statusItem)
+    [void]$menu.Items.Add((New-Object Windows.Forms.ToolStripSeparator))
+    [void]$menu.Items.Add('Check for updates now', $null, $checkNow)
+    [void]$menu.Items.Add('Open mods folder', $null, { Open-ModsFolder })
+    [void]$menu.Items.Add('Open log', $null, { if (Test-Path -LiteralPath $LogFile) { Start-Process notepad.exe -ArgumentList "`"$LogFile`"" } })
+    [void]$menu.Items.Add((New-Object Windows.Forms.ToolStripSeparator))
+    [void]$menu.Items.Add('Exit', $null, { $script:trayIcon.Visible = $false; [Windows.Forms.Application]::Exit() })
+    $script:trayIcon.ContextMenuStrip = $menu
+    $script:trayIcon.Add_MouseDoubleClick($checkNow)
+
+    & $refresh
+    $script:trayIcon.Visible = $true
+    $timer = New-Object Windows.Forms.Timer
+    $timer.Interval = $TrayRefreshMilliseconds
+    $timer.Add_Tick($refresh)
+    $timer.Start()
+    try { [Windows.Forms.Application]::Run() }
+    finally {
+        $timer.Dispose()
+        $script:trayIcon.Dispose()
+        $mutex.ReleaseMutex()
+    }
+}
+
 # ---------------------------------------------------------------- main
 
 function Invoke-Update {
@@ -296,27 +424,46 @@ function Invoke-Update {
             Save-Settings $settings
         }
         Write-Note 'update waiting until Minecraft is closed'
+        Save-Status 'waiting' $manifest.version
+        Initialize-TrayQuietly $settings
         return
     }
 
     Write-Step 'Updating mods'
-    if ($pending.count -eq 0) { Write-Done 'Everything is already up to date.' }
+    if ($pending.count -eq 0) {
+        Write-Done 'Everything is already up to date.'
+        Save-Status 'up-to-date' $manifest.version
+    }
     else {
         Invoke-Changes $instance $manifest $pending
+        Save-Status 'updated' $manifest.version
         if ($Background) { Show-Notification 'ATM10 mods updated' "Server mods $($manifest.version) installed. You are ready to play." }
     }
 
+    if (-not $Background) { Initialize-AutoUpdate $settings }
+    Initialize-TrayQuietly $settings
     if (-not $Background) {
-        Initialize-AutoUpdate $settings
         Write-Host ''
         Write-Host 'Done! You can start the game from CurseForge now.' -ForegroundColor Green
     }
+}
+
+# The taskbar icon is a convenience: failing to add it must not fail the update.
+function Initialize-TrayQuietly([hashtable]$Settings) {
+    try { Initialize-Tray $Settings }
+    catch { Write-Note "could not add the taskbar icon: $($_.Exception.Message)" }
+}
+
+if ($Tray) {
+    Start-Tray
+    exit 0
 }
 
 try {
     Invoke-Update
 }
 catch {
+    try { Save-Status 'failed' $_.Exception.Message } catch { Write-Log "could not save status: $($_.Exception.Message)" }
     if ($Background) { Write-Log "update failed: $($_.Exception.Message)" }
     else {
         Write-Host ''
