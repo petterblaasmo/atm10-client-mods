@@ -11,7 +11,7 @@ Extra client mods for our All the Mods 10 server, on top of the CurseForge pack.
 
 From then on it runs invisibly at sign-in and every 30 minutes, updates itself, and shows a Windows notification when mods were updated.
 
-When you start the game while an update is waiting, the title screen says so. Click **Quit & update**: the game closes, the mods install within a minute, and you get a notification. Then start the game again.
+When you start the game while an update is waiting, the title screen says so. Click **Quit & update**: the game closes, the mods install within a minute, and you get a notification. Then start the game again. (Without automatic updates, the screen asks you to run the updater yourself.)
 
 The updater finds your ATM10 instance, verifies every download, and removes old versions it installed. It never touches the rest of your pack. If Windows SmartScreen warns about the file, choose **More info → Run anyway**.
 
