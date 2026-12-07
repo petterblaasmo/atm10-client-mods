@@ -138,19 +138,21 @@ game_running() {
     /bin/ps -axww -o command= | grep -F -- "$1" | grep -qi java
 }
 
-# The ATM10 Update Check mod writes this file and kickstarts the LaunchAgent when the player clicks Quit & update.
+# When the player clicks Quit & update, the ATM10 Update Check mod writes the game's process id to this file and
+# kickstarts the LaunchAgent. Sets REQUEST_PID and succeeds when there is a fresh request.
 receive_update_request() {
     [ -f "$UPDATE_REQUEST_FILE" ] || return 1
     local fresh
     fresh=$(/usr/bin/find "$UPDATE_REQUEST_FILE" -mmin "-$UPDATE_REQUEST_MAX_AGE_MINUTES")
+    REQUEST_PID=$(cat "$UPDATE_REQUEST_FILE")
     rm -f "$UPDATE_REQUEST_FILE"
-    [ $BACKGROUND = 1 ] && [ -n "$fresh" ]
+    [ $BACKGROUND = 1 ] && [ -n "$fresh" ] && [[ $REQUEST_PID =~ ^[0-9]+$ ]]
 }
 
 wait_for_game_exit() {
     note 'the game asked for this update; waiting for it to close'
     local waited=0
-    while game_running "$INSTANCE"; do
+    while kill -0 "$REQUEST_PID" 2>/dev/null || game_running "$INSTANCE"; do
         [ $waited -ge $GAME_EXIT_TIMEOUT_SECONDS ] && return 1
         sleep $GAME_EXIT_POLL_SECONDS
         waited=$((waited + GAME_EXIT_POLL_SECONDS))
@@ -385,9 +387,10 @@ main() {
     update_installed_updater
 
     find_pending_changes
-    local requested=0
+    local blocked=0 requested=0
+    [ $PENDING -gt 0 ] && game_running "$INSTANCE" && blocked=1
     receive_update_request && requested=1
-    if [ $PENDING -gt 0 ] && game_running "$INSTANCE" && ! { [ $requested = 1 ] && wait_for_game_exit; }; then
+    if [ $blocked = 1 ] && ! { [ $requested = 1 ] && wait_for_game_exit; }; then
         [ $BACKGROUND = 1 ] || die 'Minecraft is running from this instance. Close the game and run the updater again.'
         if [ "$S_NOTIFIED_VERSION" != "$M_VERSION" ]; then
             notify 'ATM10 update ready' 'Close Minecraft and the new server mods install automatically within 30 minutes.'
