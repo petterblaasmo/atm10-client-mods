@@ -16,6 +16,10 @@ SETTINGS_FILE="$SUPPORT_DIR/settings"
 INSTALLED_SCRIPT="$SUPPORT_DIR/atm10-updater.sh"
 LAUNCHER_APP="$SUPPORT_DIR/ATM10 Updater.app"
 LOG_FILE="$HOME/Library/Logs/ATM10-Updater.log"
+UPDATE_REQUEST_FILE="$SUPPORT_DIR/update-requested"
+UPDATE_REQUEST_MAX_AGE_MINUTES=10
+GAME_EXIT_TIMEOUT_SECONDS=300
+GAME_EXIT_POLL_SECONDS=2
 MAX_LOG_BYTES=262144
 AGENT_LABEL='com.github.petterblaasmo.atm10-updater'
 AGENT_PLIST="$HOME/Library/LaunchAgents/$AGENT_LABEL.plist"
@@ -132,6 +136,25 @@ game_running() {
     local log_file="$1/logs/latest.log"
     if [ -f "$log_file" ] && /usr/sbin/lsof -t "$log_file" >/dev/null 2>&1; then return 0; fi
     /bin/ps -axww -o command= | grep -F -- "$1" | grep -qi java
+}
+
+# The ATM10 Update Check mod writes this file and kickstarts the LaunchAgent when the player clicks Quit & update.
+receive_update_request() {
+    [ -f "$UPDATE_REQUEST_FILE" ] || return 1
+    local fresh
+    fresh=$(/usr/bin/find "$UPDATE_REQUEST_FILE" -mmin "-$UPDATE_REQUEST_MAX_AGE_MINUTES")
+    rm -f "$UPDATE_REQUEST_FILE"
+    [ $BACKGROUND = 1 ] && [ -n "$fresh" ]
+}
+
+wait_for_game_exit() {
+    note 'the game asked for this update; waiting for it to close'
+    local waited=0
+    while game_running "$INSTANCE"; do
+        [ $waited -ge $GAME_EXIT_TIMEOUT_SECONDS ] && return 1
+        sleep $GAME_EXIT_POLL_SECONDS
+        waited=$((waited + GAME_EXIT_POLL_SECONDS))
+    done
 }
 
 # ---------------------------------------------------------------- manifest and downloads
@@ -362,7 +385,9 @@ main() {
     update_installed_updater
 
     find_pending_changes
-    if [ $PENDING -gt 0 ] && game_running "$INSTANCE"; then
+    local requested=0
+    receive_update_request && requested=1
+    if [ $PENDING -gt 0 ] && game_running "$INSTANCE" && ! { [ $requested = 1 ] && wait_for_game_exit; }; then
         [ $BACKGROUND = 1 ] || die 'Minecraft is running from this instance. Close the game and run the updater again.'
         if [ "$S_NOTIFIED_VERSION" != "$M_VERSION" ]; then
             notify 'ATM10 update ready' 'Close Minecraft and the new server mods install automatically within 30 minutes.'

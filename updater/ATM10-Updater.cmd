@@ -21,6 +21,10 @@ $SettingsFile = Join-Path $env:APPDATA 'ATM10-Updater\settings.json'
 $InstallDir = Join-Path $env:LOCALAPPDATA 'ATM10-Updater'
 $InstalledScript = Join-Path $InstallDir 'ATM10-Updater.ps1'
 $LogFile = Join-Path $InstallDir 'updater.log'
+$UpdateRequestFile = Join-Path $InstallDir 'update-requested'
+$UpdateRequestMaxAgeMinutes = 10
+$GameExitTimeoutSeconds = 300
+$GameExitPollSeconds = 2
 $MaxLogBytes = 256KB
 $TaskName = 'ATM10 Updater'
 $CheckIntervalMinutes = 30
@@ -133,6 +137,24 @@ function Test-GameRunning([string]$Instance) {
     $instancePattern = [regex]::Escape($Instance.TrimEnd('\')) + '(\\|"|\s|$)'
     [bool](Get-CimInstance Win32_Process -Filter "Name = 'javaw.exe' OR Name = 'java.exe'" |
         Where-Object { $_.CommandLine -and $_.CommandLine -match $instancePattern })
+}
+
+# The ATM10 Update Check mod writes this file and starts the scheduled task when the player clicks Quit & update.
+function Receive-UpdateRequest {
+    if (-not (Test-Path -LiteralPath $UpdateRequestFile)) { return $false }
+    $fresh = (Get-Item -LiteralPath $UpdateRequestFile).LastWriteTime -gt (Get-Date).AddMinutes(-$UpdateRequestMaxAgeMinutes)
+    Remove-Item -LiteralPath $UpdateRequestFile -Force
+    $Background -and $fresh
+}
+
+function Wait-GameExit([string]$Instance) {
+    Write-Note 'the game asked for this update; waiting for it to close'
+    $deadline = (Get-Date).AddSeconds($GameExitTimeoutSeconds)
+    while (Test-GameRunning $Instance) {
+        if ((Get-Date) -gt $deadline) { return $false }
+        Start-Sleep -Seconds $GameExitPollSeconds
+    }
+    $true
 }
 
 # ---------------------------------------------------------------- manifest and downloads
@@ -259,7 +281,8 @@ function Invoke-Update {
     Update-InstalledUpdater $manifest
 
     $pending = Get-PendingChanges $instance $manifest
-    if ($pending.count -gt 0 -and (Test-GameRunning $instance)) {
+    $requested = Receive-UpdateRequest
+    if ($pending.count -gt 0 -and (Test-GameRunning $instance) -and -not ($requested -and (Wait-GameExit $instance))) {
         if (-not $Background) { throw 'Minecraft is running from this instance. Close the game and run the updater again.' }
         if ($settings.notifiedVersion -ne $manifest.version) {
             Show-Notification 'ATM10 update ready' 'Close Minecraft and the new server mods install automatically within 30 minutes.'
