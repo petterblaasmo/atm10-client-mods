@@ -28,7 +28,6 @@
     "fdm-*.jar",
     { "pattern": "unicornacademy-*.jar", "curseforge": "unicorn-academy-bonded-magic-unofficial" },
     { "pattern": "livestock-*.jar", "curseforge": "vanilla-livestock" },
-    { "pattern": "PlayfulCats-*.jar", "curseforge": "playfulcats-mod" },
     { "pattern": "entity_model_features-*.jar", "clientOnly": true },
     { "pattern": "entity_texture_features-*.jar", "clientOnly": true },
     { "pattern": "cutecats-*.jar", "clientOnly": true },
