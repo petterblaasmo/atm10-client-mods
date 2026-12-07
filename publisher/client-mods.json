@@ -31,6 +31,7 @@
     { "pattern": "PlayfulCats-*.jar", "curseforge": "playfulcats-mod" },
     { "pattern": "entity_model_features-*.jar", "clientOnly": true },
     { "pattern": "entity_texture_features-*.jar", "clientOnly": true },
-    { "pattern": "cutecats-*.jar", "clientOnly": true }
+    { "pattern": "cutecats-*.jar", "clientOnly": true },
+    { "pattern": "swemcull-*.jar", "curseforge": "swemcull", "clientOnly": true }
   ]
 }
