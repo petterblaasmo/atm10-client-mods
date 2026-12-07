@@ -9,7 +9,9 @@ Extra client mods for our All the Mods 10 server, on top of the CurseForge pack.
 1. Download **[ATM10-Updater.cmd](https://github.com/petterblaasmo/atm10-client-mods/releases/latest/download/ATM10-Updater.cmd)** once and double-click it.
 2. Answer **Y** when it asks to keep the mods updated automatically. That's it.
 
-From then on it runs invisibly at sign-in and every 30 minutes, updates itself, and shows a Windows notification when mods were updated. If Minecraft is open when an update arrives, you get one notification asking you to close the game; it installs as soon as the game is closed.
+From then on it runs invisibly at sign-in and every 30 minutes, updates itself, and shows a Windows notification when mods were updated.
+
+When you start the game while an update is waiting, the title screen says so. Click **Quit & update**: the game closes, the mods install within a minute, and you get a notification. Then start the game again.
 
 The updater finds your ATM10 instance, verifies every download, and removes old versions it installed. It never touches the rest of your pack. If Windows SmartScreen warns about the file, choose **More info → Run anyway**.
 
@@ -23,7 +25,7 @@ To turn automatic updates off: `schtasks /Delete /TN "ATM10 Updater" /F`. Logs: 
    ```
 2. Answer **Y** when it asks to keep the mods updated automatically.
 
-It works the same as on Windows: checks at login and every 30 minutes, with a macOS notification when mods were updated or when you need to close the game.
+It works the same as on Windows: checks at login and every 30 minutes, a macOS notification when mods were updated, and **Quit & update** on the title screen when an update is waiting.
 
 To turn automatic updates off: `launchctl bootout gui/$(id -u)/com.github.petterblaasmo.atm10-updater; rm ~/Library/LaunchAgents/com.github.petterblaasmo.atm10-updater.plist`. Logs: `~/Library/Logs/ATM10-Updater.log`.
 
