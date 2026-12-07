@@ -11,6 +11,8 @@ Extra client mods for our All the Mods 10 server, on top of the CurseForge pack.
 
 From then on it runs invisibly at sign-in and every 30 minutes, updates itself, and shows a Windows notification when mods were updated.
 
+An **ATM10 icon** in the taskbar (under the **^** arrow) shows the status: green is up to date, orange means an update is waiting for you to close Minecraft, red means the last check failed. Right-click it for **Check for updates now**, **Open mods folder** and **Open log**; double-click checks right away. To stop it starting with Windows, turn off **ATM10 Updater** in Task Manager → Startup apps.
+
 When you start the game while an update is waiting, the title screen says so. Click **Quit & update**: the game closes, the mods install within a minute, and you get a notification. Then start the game again. (Without automatic updates, the screen asks you to run the updater yourself.)
 
 The updater finds your ATM10 instance, verifies every download, and removes old versions it installed. It never touches the rest of your pack. If Windows SmartScreen warns about the file, choose **More info → Run anyway**.
